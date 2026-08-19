@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>AI Attendance System</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <nav>
+        <h2>AI Attendance</h2>
+
+        <div>
+            <a href="/">Home</a>
+            <a href="/register">Register Student</a>
+            <a href="/attendance">Attendance</a>
+            <a href="/report">Report</a>
+        </div>
+    </nav>
+
+    <main class="container">
+
+        <h1>AI Attendance System</h1>
+        <p class="subtitle">
+            Face Recognition Based Student Attendance System
+        </p>
+
+        <div class="cards">
+
+            <div class="card">
+                <h3>👨‍🎓 Register Student</h3>
+                <p>Add a new student and capture their face.</p>
+                <a class="btn" href="/register">Register</a>
+            </div>
+
+            <div class="card">
+                <h3>📷 Take Attendance</h3>
+                <p>Use the camera to recognize students.</p>
+                <a class="btn" href="/attendance">Start Attendance</a>
+            </div>
+
+            <div class="card">
+                <h3>📊 Attendance Report</h3>
+                <p>View student attendance records.</p>
+                <a class="btn" href="/report">View Report</a>
+            </div>
+
+        </div>
+
+    </main>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+</html>

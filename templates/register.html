@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Register Student</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+</head>
+
+<body>
+
+<nav>
+
+    <h2>AI Attendance</h2>
+
+    <div>
+        <a href="/">Home</a>
+        <a href="/register">Register</a>
+        <a href="/attendance">Attendance</a>
+        <a href="/report">Report</a>
+    </div>
+
+</nav>
+
+
+<main class="container">
+
+    <div class="form-box">
+
+        <h1>Register Student</h1>
+
+        <label>Student ID</label>
+
+        <input
+            type="text"
+            id="student_id"
+            placeholder="Example: 001"
+        >
+
+
+        <label>Student Name</label>
+
+        <input
+            type="text"
+            id="name"
+            placeholder="Example: Rahul"
+        >
+
+
+        <label>Roll Number</label>
+
+        <input
+            type="text"
+            id="roll"
+            placeholder="Example: 23"
+        >
+
+
+        <label>Class</label>
+
+        <input
+            type="text"
+            id="class_name"
+            placeholder="Example: BCA 3rd Semester"
+        >
+
+
+        <h3 class="section-title">
+            Capture Student Face
+        </h3>
+
+
+        <video
+            id="video"
+            autoplay
+            playsinline>
+        </video>
+
+
+        <canvas
+            id="canvas"
+            width="640"
+            height="480"
+            style="display:none;">
+        </canvas>
+
+
+        <div class="button-row">
+
+            <button
+                type="button"
+                class="btn"
+                onclick="startCamera()">
+                Start Camera
+            </button>
+
+
+            <button
+                type="button"
+                class="btn"
+                onclick="captureImage()">
+                Capture Photo
+            </button>
+
+        </div>
+
+
+        <p id="photoCount">
+            Photos captured: 0 / 5
+        </p>
+
+
+        <div id="preview"
+             class="preview">
+        </div>
+
+
+        <button
+            type="button"
+            class="btn register-btn"
+            onclick="registerStudent()">
+
+            Register Student
+
+        </button>
+
+
+        <p id="message"
+           class="message">
+        </p>
+
+    </div>
+
+</main>
+
+
+<script>
+
+let video = document.getElementById("video");
+
+let canvas = document.getElementById("canvas");
+
+let context = canvas.getContext("2d");
+
+let images = [];
+
+let stream = null;
+
+
+// =====================================================
+// START CAMERA
+// =====================================================
+
+async function startCamera() {
+
+    try {
+
+        if (stream) {
+            stopCamera();
+        }
+
+        stream = await navigator.mediaDevices.getUserMedia({
+
+            video: {
+                width: {
+                    ideal: 640
+                },
+                height: {
+                    ideal: 480
+                },
+                facingMode: "user"
+            },
+
+            audio: false
+
+        });
+
+        video.srcObject = stream;
+
+        setMessage(
+            "Camera started. Look at the camera and capture 5 photos.",
+            "success"
+        );
+
+    }
+
+    catch (error) {
+
+        console.error(error);
+
+        setMessage(
+            "Camera error: " + error.message,
+            "error"
+        );
+
+    }
+
+}
+
+
+// =====================================================
+// STOP CAMERA
+// =====================================================
+
+function stopCamera() {
+
+    if (!stream) {
+        return;
+    }
+
+    stream.getTracks().forEach(
+        track => track.stop()
+    );
+
+    stream = null;
+
+    video.srcObject = null;
+
+}
+
+
+// =====================================================
+// CAPTURE PHOTO
+// =====================================================
+
+function captureImage() {
+
+    if (!stream) {
+
+        alert(
+            "Please start the camera first."
+        );
+
+        return;
+    }
+
+
+    if (images.length >= 5) {
+
+        alert(
+            "You already captured 5 photos."
+        );
+
+        return;
+    }
+
+
+    context.drawImage(
+        video,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+
+    let imageData =
+        canvas.toDataURL(
+            "image/jpeg",
+            0.90
+        );
+
+
+    images.push(imageData);
+
+
+    let img =
+        document.createElement("img");
+
+    img.src = imageData;
+
+    img.className = "preview-image";
+
+
+    document
+        .getElementById("preview")
+        .appendChild(img);
+
+
+    document
+        .getElementById("photoCount")
+        .innerText =
+        `Photos captured: ${images.length} / 5`;
+
+
+    setMessage(
+        `Photo ${images.length} captured.`,
+        "success"
+    );
+
+}
+
+
+// =====================================================
+// REGISTER
+// =====================================================
+
+async function registerStudent() {
+
+    let student_id =
+        document
+            .getElementById("student_id")
+            .value
+            .trim();
+
+    let name =
+        document
+            .getElementById("name")
+            .value
+            .trim();
+
+    let roll =
+        document
+            .getElementById("roll")
+            .value
+            .trim();
+
+    let class_name =
+        document
+            .getElementById("class_name")
+            .value
+            .trim();
+
+
+    if (
+        !student_id ||
+        !name ||
+        !roll ||
+        !class_name
+    ) {
+
+        alert(
+            "Please fill all student information."
+        );
+
+        return;
+    }
+
+
+    if (images.length < 5) {
+
+        alert(
+            "Please capture 5 photos."
+        );
+
+        return;
+    }
+
+
+    setMessage(
+        "Registering student and creating face encoding...",
+        "info"
+    );
+
+
+    try {
+
+        let response =
+            await fetch(
+                "/save_student",
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body: JSON.stringify({
+
+                        student_id:
+                            student_id,
+
+                        name:
+                            name,
+
+                        roll:
+                            roll,
+
+                        class_name:
+                            class_name,
+
+                        images:
+                            images
+
+                    })
+                }
+            );
+
+
+        let result =
+            await response.json();
+
+
+        if (result.success) {
+
+            setMessage(
+                result.message,
+                "success"
+            );
+
+
+            stopCamera();
+
+            images = [];
+
+            document
+                .getElementById("preview")
+                .innerHTML = "";
+
+
+            document
+                .getElementById("photoCount")
+                .innerText =
+                "Photos captured: 0 / 5";
+
+
+            document
+                .getElementById("student_id")
+                .value = "";
+
+            document
+                .getElementById("name")
+                .value = "";
+
+            document
+                .getElementById("roll")
+                .value = "";
+
+            document
+                .getElementById("class_name")
+                .value = "";
+
+        }
+
+        else {
+
+            setMessage(
+                result.message,
+                "error"
+            );
+
+        }
+
+    }
+
+    catch (error) {
+
+        console.error(error);
+
+        setMessage(
+            "Server error: " + error.message,
+            "error"
+        );
+
+    }
+
+}
+
+
+// =====================================================
+// MESSAGE
+// =====================================================
+
+function setMessage(
+    message,
+    type
+) {
+
+    let element =
+        document.getElementById("message");
+
+    element.innerText =
+        message;
+
+    element.className =
+        "message " + type;
+
+}
+
+</script>
+
+</body>
+</html>

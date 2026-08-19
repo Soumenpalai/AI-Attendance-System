@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Attendance Report</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+</head>
+
+<body>
+
+<nav>
+
+    <h2>AI Attendance</h2>
+
+    <div>
+        <a href="/">Home</a>
+        <a href="/register">Register</a>
+        <a href="/attendance">Attendance</a>
+        <a href="/report">Report</a>
+    </div>
+
+</nav>
+
+
+<main class="container">
+
+    <h1>Attendance Report</h1>
+
+    <p class="subtitle">
+        Real attendance records
+    </p>
+
+
+    <div class="report-controls">
+
+        <label>
+            Select Date
+        </label>
+
+        <input
+            type="date"
+            id="dateFilter">
+
+        <button
+            class="btn"
+            onclick="loadReport()">
+
+            Search
+
+        </button>
+
+
+        <button
+            class="btn"
+            onclick="clearFilter()">
+
+            All Records
+
+        </button>
+
+    </div>
+
+
+    <div class="table-wrapper">
+
+        <table>
+
+            <thead>
+
+                <tr>
+
+                    <th>Student ID</th>
+
+                    <th>Name</th>
+
+                    <th>Date</th>
+
+                    <th>Time</th>
+
+                    <th>Status</th>
+
+                </tr>
+
+            </thead>
+
+
+            <tbody id="reportBody">
+
+                <tr>
+
+                    <td colspan="5">
+                        Loading...
+                    </td>
+
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+
+    <p id="reportMessage"
+       class="message">
+    </p>
+
+
+</main>
+
+
+<script>
+
+
+// =====================================================
+// LOAD REPORT
+// =====================================================
+
+async function loadReport() {
+
+    let date =
+        document
+            .getElementById("dateFilter")
+            .value;
+
+
+    let url =
+        "/api/report";
+
+
+    if (date) {
+
+        url +=
+            "?date=" +
+            encodeURIComponent(date);
+
+    }
+
+
+    try {
+
+        let response =
+            await fetch(url);
+
+
+        let result =
+            await response.json();
+
+
+        if (!result.success) {
+
+            throw new Error(
+                result.message
+            );
+
+        }
+
+
+        let body =
+            document
+                .getElementById("reportBody");
+
+
+        body.innerHTML = "";
+
+
+        if (
+            result.records.length === 0
+        ) {
+
+            body.innerHTML = `
+
+                <tr>
+
+                    <td colspan="5">
+                        No attendance records found.
+                    </td>
+
+                </tr>
+
+            `;
+
+            return;
+
+        }
+
+
+        result.records.forEach(
+            record => {
+
+                let row =
+                    document.createElement("tr");
+
+
+                row.innerHTML = `
+
+                    <td>
+                        ${escapeHtml(record.student_id)}
+                    </td>
+
+                    <td>
+                        ${escapeHtml(record.name)}
+                    </td>
+
+                    <td>
+                        ${escapeHtml(record.date)}
+                    </td>
+
+                    <td>
+                        ${escapeHtml(record.time)}
+                    </td>
+
+                    <td class="present">
+                        ${escapeHtml(record.status)}
+                    </td>
+
+                `;
+
+
+                body.appendChild(row);
+
+            }
+        );
+
+    }
+
+    catch (error) {
+
+        console.error(error);
+
+        document
+            .getElementById("reportBody")
+            .innerHTML = `
+
+                <tr>
+
+                    <td colspan="5">
+                        Could not load report.
+                    </td>
+
+                </tr>
+
+            `;
+
+    }
+
+}
+
+
+// =====================================================
+// CLEAR FILTER
+// =====================================================
+
+function clearFilter() {
+
+    document
+        .getElementById("dateFilter")
+        .value = "";
+
+    loadReport();
+
+}
+
+
+// =====================================================
+// ESCAPE HTML
+// =====================================================
+
+function escapeHtml(value) {
+
+    return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+
+}
+
+
+// Load automatically
+document.addEventListener(
+    "DOMContentLoaded",
+    loadReport
+);
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Take Attendance</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+</head>
+
+<body>
+
+<nav>
+
+    <h2>AI Attendance</h2>
+
+    <div>
+        <a href="/">Home</a>
+        <a href="/register">Register</a>
+        <a href="/attendance">Attendance</a>
+        <a href="/report">Report</a>
+    </div>
+
+</nav>
+
+
+<main class="container">
+
+    <h1>Take Attendance</h1>
+
+    <p class="subtitle">
+        Face Recognition Based Attendance
+    </p>
+
+
+    <div class="attendance-camera">
+
+        <video
+            id="video"
+            autoplay
+            playsinline>
+        </video>
+
+
+        <canvas
+            id="canvas"
+            width="640"
+            height="480"
+            style="display:none;">
+        </canvas>
+
+
+        <div class="button-row">
+
+            <button
+                class="btn"
+                onclick="startAttendance()">
+
+                Start Attendance
+
+            </button>
+
+
+            <button
+                class="btn stop-btn"
+                onclick="stopAttendance()">
+
+                Stop
+
+            </button>
+
+        </div>
+
+
+        <p id="status"
+           class="message">
+            Camera is stopped.
+        </p>
+
+    </div>
+
+
+    <div
+        id="result"
+        class="recognition-result">
+
+        <h2>Recognition Result</h2>
+
+        <p>
+            Start the camera to begin attendance.
+        </p>
+
+    </div>
+
+
+</main>
+
+
+<script>
+
+let video =
+    document.getElementById("video");
+
+let canvas =
+    document.getElementById("canvas");
+
+let context =
+    canvas.getContext("2d");
+
+let stream = null;
+
+let scanTimer = null;
+
+let scanning = false;
+
+
+// =====================================================
+// START ATTENDANCE
+// =====================================================
+
+async function startAttendance() {
+
+    try {
+
+        if (stream) {
+            stopAttendance();
+        }
+
+
+        stream =
+            await navigator
+                .mediaDevices
+                .getUserMedia({
+
+                    video: {
+                        width: {
+                            ideal: 640
+                        },
+
+                        height: {
+                            ideal: 480
+                        },
+
+                        facingMode: "user"
+                    },
+
+                    audio: false
+
+                });
+
+
+        video.srcObject =
+            stream;
+
+
+        setStatus(
+            "Camera started. Scanning for faces...",
+            "success"
+        );
+
+
+        // Scan every 2 seconds
+        scanTimer =
+            setInterval(
+                scanFace,
+                2000
+            );
+
+
+        // First scan
+        setTimeout(
+            scanFace,
+            700
+        );
+
+    }
+
+    catch (error) {
+
+        console.error(error);
+
+        setStatus(
+            "Camera error: " + error.message,
+            "error"
+        );
+
+    }
+
+}
+
+
+// =====================================================
+// STOP ATTENDANCE
+// =====================================================
+
+function stopAttendance() {
+
+    if (scanTimer) {
+
+        clearInterval(
+            scanTimer
+        );
+
+        scanTimer = null;
+
+    }
+
+
+    if (stream) {
+
+        stream
+            .getTracks()
+            .forEach(
+                track => track.stop()
+            );
+
+        stream = null;
+
+    }
+
+
+    video.srcObject = null;
+
+
+    setStatus(
+        "Camera stopped.",
+        "info"
+    );
+
+}
+
+
+// =====================================================
+// SCAN FACE
+// =====================================================
+
+async function scanFace() {
+
+    if (!stream || scanning) {
+        return;
+    }
+
+
+    if (
+        video.readyState <
+        HTMLMediaElement.HAVE_CURRENT_DATA
+    ) {
+        return;
+    }
+
+
+    scanning = true;
+
+
+    try {
+
+        context.drawImage(
+            video,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        );
+
+
+        let image =
+            canvas.toDataURL(
+                "image/jpeg",
+                0.85
+            );
+
+
+        let response =
+            await fetch(
+                "/recognize",
+                {
+
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        image: image
+                    })
+
+                }
+            );
+
+
+        let result =
+            await response.json();
+
+
+        if (!result.success) {
+
+            showResult(
+                "Error",
+                result.message,
+                "error"
+            );
+
+            return;
+        }
+
+
+        if (!result.recognized) {
+
+            showResult(
+                "Not Recognized",
+                result.message,
+                "warning"
+            );
+
+            return;
+        }
+
+
+        let html = "";
+
+
+        result.results.forEach(
+            student => {
+
+                html += `
+
+                    <div class="student-result">
+
+                        <h2>
+                            ${escapeHtml(student.name)}
+                        </h2>
+
+                        <p>
+                            <strong>ID:</strong>
+                            ${escapeHtml(student.student_id)}
+                        </p>
+
+                        <p>
+                            <strong>Roll:</strong>
+                            ${escapeHtml(student.roll)}
+                        </p>
+
+                        <p>
+                            <strong>Class:</strong>
+                            ${escapeHtml(student.class_name)}
+                        </p>
+
+                        <p>
+                            <strong>Match distance:</strong>
+                            ${student.distance}
+                        </p>
+
+                        <div class="attendance-status">
+                            ${escapeHtml(student.status)}
+                        </div>
+
+                    </div>
+
+                `;
+
+            }
+        );
+
+
+        document
+            .getElementById("result")
+            .innerHTML = html;
+
+
+        setStatus(
+            "Face recognized successfully.",
+            "success"
+        );
+
+    }
+
+    catch (error) {
+
+        console.error(error);
+
+        setStatus(
+            "Recognition error: " + error.message,
+            "error"
+        );
+
+    }
+
+    finally {
+
+        scanning = false;
+
+    }
+
+}
+
+
+// =====================================================
+// STATUS
+// =====================================================
+
+function setStatus(
+    text,
+    type
+) {
+
+    let element =
+        document.getElementById("status");
+
+    element.innerText =
+        text;
+
+    element.className =
+        "message " + type;
+
+}
+
+
+// =====================================================
+// RESULT
+// =====================================================
+
+function showResult(
+    title,
+    message,
+    type
+) {
+
+    document
+        .getElementById("result")
+        .innerHTML = `
+
+            <h2>${escapeHtml(title)}</h2>
+
+            <p class="${type}">
+                ${escapeHtml(message)}
+            </p>
+
+        `;
+
+}
+
+
+// =====================================================
+// HTML ESCAPE
+// =====================================================
+
+function escapeHtml(value) {
+
+    return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+
+}
+
+</script>
+
+</body>
+</html>
